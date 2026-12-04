@@ -1,0 +1,40 @@
+name: Remove preview
+
+# pull_request_target runs the default branch's code; the pull request's code is never checked out
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-previews
+  cancel-in-progress: false
+
+env:
+  PREVIEWS_REPO: lacostej/docs-previews
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.PREVIEWS_REPO }}
+          ssh-key: ${{ secrets.DOCS_PREVIEWS_DEPLOY_KEY }}
+          path: previews
+
+      - name: Remove
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          cd previews
+          [ -d "pr-$NUMBER" ] || { echo "No preview for #$NUMBER"; exit 0; }
+          rm -rf "pr-$NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan publish
+          git add -A
+          git commit -q -m "Remove the preview of pull request #$NUMBER"
+          git push -q --force origin HEAD:main
