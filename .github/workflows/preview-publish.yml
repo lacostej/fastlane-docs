@@ -62,7 +62,7 @@ jobs:
         run: |
           mkdir -p "previews/pr-$NUMBER"
           rsync -r --delete site/ "previews/pr-$NUMBER/"
-          base="/${PREVIEWS_REPO#*/}/pr-$NUMBER"
+          base="$(echo "$PREVIEWS_URL" | sed -E 's#^https?://[^/]+##')/pr-$NUMBER"
           find "previews/pr-$NUMBER" -name '*.html' -exec sed -i -E "s#((src|href)=\")/([^/])#\1$base/\3#g" {} +
           cd previews
           git config user.name "github-actions[bot]"
