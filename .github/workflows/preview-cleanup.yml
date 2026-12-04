@@ -1,12 +1,14 @@
-name: Remove preview
+name: Remove previews
 
-# pull_request_target runs the default branch's code; the pull request's code is never checked out
+# A sweep instead of pull_request_target, which GitHub blocks by default on public repositories
 on:
-  pull_request_target:
-    types: [closed]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: docs-previews
@@ -25,16 +27,26 @@ jobs:
           ssh-key: ${{ secrets.DOCS_PREVIEWS_DEPLOY_KEY }}
           path: previews
 
-      - name: Remove
+      - name: Remove the previews of closed pull requests
         env:
-          NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd previews
-          [ -d "pr-$NUMBER" ] || { echo "No preview for #$NUMBER"; exit 0; }
-          rm -rf "pr-$NUMBER"
+          removed=()
+          for dir in pr-*; do
+            number=${dir#pr-}
+            [[ "$number" =~ ^[0-9]+$ ]] || continue
+            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .state)
+            if [ "$state" = closed ]; then
+              rm -rf "$dir"
+              removed+=("#$number")
+            fi
+          done
+          [ ${#removed[@]} -gt 0 ] || { echo "Nothing to remove"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q --orphan publish
           git add -A
-          git commit -q -m "Remove the preview of pull request #$NUMBER"
+          git commit -q -m "Remove the previews of ${removed[*]}"
           git push -q --force origin HEAD:main
+          echo "Removed the previews of ${removed[*]}"
