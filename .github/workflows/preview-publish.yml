@@ -53,7 +53,8 @@ jobs:
           ssh-key: ${{ secrets.DOCS_PREVIEWS_DEPLOY_KEY }}
           path: previews
 
-      # -r without -l skips symlinks; the history is replaced so the repository doesn't grow with every publish
+      # -r without -l skips symlinks; the history is replaced so the repository doesn't grow with every publish.
+      # The pages link to /img/... and /actions/... from the site root, so point them into this preview's folder.
       - name: Publish
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
@@ -61,6 +62,8 @@ jobs:
         run: |
           mkdir -p "previews/pr-$NUMBER"
           rsync -r --delete site/ "previews/pr-$NUMBER/"
+          base="/${PREVIEWS_REPO#*/}/pr-$NUMBER"
+          find "previews/pr-$NUMBER" -name '*.html' -exec sed -i -E "s#((src|href)=\")/([^/])#\1$base/\3#g" {} +
           cd previews
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
